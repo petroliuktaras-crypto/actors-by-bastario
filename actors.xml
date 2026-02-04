@@ -1,0 +1,982 @@
+<?xml version="1.0" encoding="utf-8"?>
+<dleplugin>
+	<name>Actors</name>
+	<description>Каталог актеров от Alexh2o345.</description>
+	<icon>engine/skins/images/actors.png</icon>
+	<version>1.0</version>
+	<dleversion>15.3</dleversion>
+	<versioncompare>greater</versioncompare>
+	<upgradeurl></upgradeurl>
+	<filedelete>1</filedelete>
+	<needplugin></needplugin>
+	<mnotice>0</mnotice>
+	<mysqlinstall><![CDATA[CREATE TABLE {prefix}_actors (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `name` varchar(255) NOT NULL default '',
+  `fullname` varchar(255) NOT NULL default '',
+  `gender` varchar(25) NOT NULL default '',
+  `birthday` varchar(255) NOT NULL default '',
+  `deathday` varchar(255) NOT NULL default '',
+  `birthplace` varchar(255) NOT NULL default '',
+  `deathplace` varchar(255) NOT NULL default '',
+  `growth` varchar(255) NOT NULL default '',
+  `profession` varchar(500) NOT NULL default '',
+  `hasawards` varchar(255) NOT NULL default '',
+  `poster` tinyint(1) NOT NULL default '0',
+  `description` text NOT NULL,
+  `kpid` varchar(25) NOT NULL,
+  `tmdbid` varchar(25) NOT NULL,
+  `imdbid` varchar(25) NOT NULL,
+  `facts` text NOT NULL,
+  `spouses` text NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `kpid` (`kpid`),
+  KEY `tmdbid` (`tmdbid`),
+  KEY `imdbid` (`imdbid`),
+  KEY `poster` (`poster`),
+  KEY `hasawards` (`hasawards`),
+  KEY `gender` (`gender`),
+  FULLTEXT KEY `name` (`name`),
+  FULLTEXT KEY `fullname` (`fullname`)
+) ENGINE={engine} DEFAULT CHARACTER SET {charset} COLLATE {charset}_general_ci;
+
+ALTER TABLE {prefix}_usergroups ADD `admin_actors` tinyint(1) NOT NULL default '0';
+ALTER TABLE {prefix}_post ADD `actors` text NOT NULL;
+
+UPDATE {userprefix}_usergroups SET admin_actors='1'WHERE id='1';]]></mysqlinstall>
+	<mysqlupgrade><![CDATA[]]></mysqlupgrade>
+	<mysqlenable><![CDATA[]]></mysqlenable>
+	<mysqldisable><![CDATA[]]></mysqldisable>
+	<mysqldelete><![CDATA[DROP TABLE IF EXISTS {prefix}_actors;
+
+ALTER TABLE {userprefix}_usergroups DROP COLUMN `admin_actors`;
+ALTER TABLE {prefix}_post DROP COLUMN `actors`;]]></mysqldelete>
+	<phpinstall><![CDATA[]]></phpinstall>
+	<phpupgrade><![CDATA[]]></phpupgrade>
+	<phpenable><![CDATA[]]></phpenable>
+	<phpdisable><![CDATA[]]></phpdisable>
+	<phpdelete><![CDATA[]]></phpdelete>
+	<notice><![CDATA[]]></notice>
+	<file name="engine/inc/options.php">
+		<operation action="after">
+			<searchcode><![CDATA[								array (
+											'name' => $lang['opt_cat'], 
+											'url' => "?mod=categories", 
+											'descr' => $lang['opt_catc'], 
+											'image' => "cats.png", 
+											'access' => $user_group[$member_id['user_group']]['admin_categories'] 
+								), 
+								]]></searchcode>
+			<replacecode><![CDATA[								array (
+											'name' => $lang['opt_actors'], 
+											'url' => "?mod=actors", 
+											'descr' => $lang['opt_actorsdescr'], 
+											'image' => "actors.png", 
+											'access' => $user_group[$member_id['user_group']]['admin_actors'] 
+								), 
+								]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+	</file>
+	<file name="engine/engine.php">
+		<operation action="after">
+			<searchcode><![CDATA[$allow_userinfo = FALSE;
+$active = FALSE;]]></searchcode>
+			<replacecode><![CDATA[include_once ENGINE_DIR . '/data/config.actors.php';]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+		<operation action="replace">
+			<searchcode><![CDATA[		if ($do == "cat" and $category != '' and $subaction == '') {
+
+			$allow_sub_cats = true;]]></searchcode>
+			<replacecode><![CDATA[		if ($do == "actors") {
+          
+			include_once ENGINE_DIR . '/modules/actors.php';
+          
+		} elseif ($do == "cat" and $category != '' and $subaction == '') {
+
+			$allow_sub_cats = true;]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+		<operation action="after">
+			<searchcode><![CDATA[			} elseif ($do == 'tags') {
+
+				$cache_prefix .= "_tagscl_". $tag;]]></searchcode>
+			<replacecode><![CDATA[			} elseif ($do='actors' and $actorid != '') {
+              
+				$cache_prefix = "_actorfilms_". $actorid;	]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+		<operation action="replace">
+			<searchcode><![CDATA[p.tags,]]></searchcode>
+			<replacecode><![CDATA[p.tags, p.actors,]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+		<operation action="after">
+			<searchcode><![CDATA[elseif ($do == 'tags') $nam_e = stripslashes($tag);]]></searchcode>
+			<replacecode><![CDATA[elseif ($do == 'actors') $nam_e = $a_title;]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+		<operation action="after">
+			<searchcode><![CDATA[				if ($config['allow_cache'] AND $cache_id <= $config['max_cache_pages']) {
+					$active = dle_cache( "news", $cache_id . $cache_prefix, true );
+					
+					if( $active ) {
+						$active = json_decode($active, true);
+					}
+	
+					$short_news_cache = true;
+					
+				]]></searchcode>
+			<replacecode><![CDATA[
+				} elseif (!$actors_config['f_cache'] AND $actorid>0 AND $do == "actors" ) {
+				
+					$active = false;
+					$short_news_cache = false;
+					
+				]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+	</file>
+	<file name="engine/inc/usergroup.php">
+		<operation action="after">
+			<searchcode><![CDATA[$admin_complaint = intval( $_REQUEST['admin_complaint'] );]]></searchcode>
+			<replacecode><![CDATA[$admin_actors = intval( $_REQUEST['admin_actors'] );]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+		<operation action="replace">
+			<searchcode><![CDATA[admin_tagscloud, allow_vote, admin_complaint]]></searchcode>
+			<replacecode><![CDATA[admin_tagscloud, allow_vote, admin_complaint, admin_actors]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+		<operation action="replace">
+			<searchcode><![CDATA[admin_tagscloud='$admin_tagscloud', allow_vote='$allow_vote', admin_complaint='$admin_complaint',]]></searchcode>
+			<replacecode><![CDATA[admin_tagscloud='$admin_tagscloud', allow_vote='$allow_vote', admin_complaint='$admin_complaint', admin_actors='$admin_actors',]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+		<operation action="after">
+			<searchcode><![CDATA[if( $user_group[$id]['admin_complaint'] ) $admin_complaint = "checked";]]></searchcode>
+			<replacecode><![CDATA[if( $user_group[$id]['admin_actors'] ) $admin_actors = "checked";]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+		<operation action="after">
+			<searchcode><![CDATA[    <tr>
+        <td><h6 class="media-heading text-semibold">{$lang['group_a_complaint']}</h6><span class="text-muted text-size-small hidden-xs">{$lang['group_h_complaint']}</span></td>
+        <td><input class="switch" type="checkbox" name="admin_complaint" {$admin_complaint} value="1" {$gastgroup}></td>
+    </tr>]]></searchcode>
+			<replacecode><![CDATA[    <tr>
+        <td><h6 class="media-heading text-semibold">{$lang['group_a_actors']}</h6><span class="text-muted text-size-small hidden-xs">{$lang['group_h_actors']}</span></td>
+        <td><input class="switch" type="checkbox" name="admin_actors" {$admin_actors} value="1" {$gastgroup}></td>
+    </tr>]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+	</file>
+	<file name="language/English/adminpanel.lng">
+		<operation action="after">
+			<searchcode><![CDATA['group_a_complaint'		=>	"Enable complaints contol",
+'group_h_complaint'		=>	"This option allows to edit complaints from users for those who have an access to the Administration Panel.",]]></searchcode>
+			<replacecode><![CDATA['opt_actors'			=>	"Actors",
+'opt_actorsdescr'		=>	"Catalog of actors from Alexh2o345",
+'group_a_complaint'		=>	"Enable actors contol",
+'group_h_complaint'		=>	"This option will allow users with access to the admin panel to manage the catalog of actors.",
+'actors_perm'			=>	"You cannot edit actors",
+'addnews_actors'		=>	"Actors",
+'actors' => array (
+	'main_list_title' => "Person List",
+	'main_list_descr' => "General list of added persons",
+	'main_addp_title' => "Add Person",
+	'main_addp_descr' => "Add new person",
+	'main_conf_title' => "Settings",
+	'main_conf_descr' => "General module settings",
+	'main_info_title' => "Info",
+	'main_info_descr' => "You can purchase a ready-made database of actors from the author of the module. The database contains detailed information about more than 3.4 million people in the film industry!<br>Telegram : Alexh2o345",
+	'head_title' 	=> "Actor Management",
+	'head_descr' => "Actor database management",
+	'list' => "List of actors",
+	'nobd' => "Actors not found in database",
+	'setting' => "Settings",
+	'cfgShortNewsActors_t' => "Show actors in short news",
+	'cfgShortNewsActors_d' => "Short news list of actors",
+	'cfgBcache_t' => "Caching",
+	'cfgBcache_d' => "Enable caching of person bio pages. Saves 2 database queries (Not long)",
+	'cfgFcache_t' => "Material caching",
+	'cfgFcache_d' => "Enable caching of pages with all materials about the actor. Saves 1 query to the database",
+	'cfgFnumber_t' => "Number of articles per page",
+	'cfgFnumber_d' => "Number of content when viewing a page with all the actor's films",
+	'cfgFtpl_t' => "Brief news template",
+	'cfgFtpl_d' => "Template file that will be used when viewing a list of all films of an actor. If the field is left blank, then the default one will be used",
+	'cfgAllowEdit_t' => "Restricted access to actors",
+	'cfgAllowEdit_d' => "Select groups that are allowed to add and edit persons in the database. <span style=\"color:red\">They cannot remove persons</span>",
+	'cfgAllowDel_t' => "Full access to actors",
+	'cfgAllowDel_d' => "Select groups that are allowed full control of the actor database (Adding, deleting, editing)",
+	'editok' => "Person edited successfully",
+	'noid' => "No such person",
+	'ok' => "Done",
+	'dellok' => "Person deleted successfully",
+	'newphoto' => "Replace with new photo",
+	'delphoto' =>"Delete ",
+	'editpersoninfo' => "Editing information about ",
+	'cfgPosterMediumQ_t' => "Medium poster quality",
+	'cfgPosterMediumQ_d' => "Medium poster copy quality in percent. Minimum 50, maximum 100",
+	'cfgPosterMediumH_t' => "Medium poster copy height",
+	'cfgPosterMediumH_d' => "Medium poster copy height in percent. Minimum 10, maximum 10000",
+	'cfgPosterMediumW_t' => "Medium poster copy width",
+	'cfgPosterMediumW_d' => "Medium poster copy width in percent. Minimum 10, maximum 10000",
+	'cfgPosterSmallQ_t' => "Quality of small poster copy",
+	'cfgPosterSmallQ_d' => "Quality of the small poster copy in percent. Minimum 50, maximum 100",
+	'cfgPosterSmallH_t' => "Height of small poster copy",
+	'cfgPosterSmallH_d' => "Height of the small poster copy in percent. Minimum 10, maximum 10000",
+	'cfgPosterSmallW_t' => "Small poster copy width",
+	'cfgPosterSmallW_d' => "Poster small copy width in percent. Minimum 10, maximum 10000",
+	'add_gender' => "Gender",
+	'add_gendermale' => "Male",
+	'add_genderfemale' => "Female",
+	'add_gendernon' => "Nonbinary",
+	'edit' => "Editing an actor",
+	'noname' => 'You did not enter an actor/actress name',
+	'addok' => 'Information added to database successfully',
+	'advanced_search' => 'Person Search',
+	'descr' => "Adding a new person",
+	'name' => "Person's name",
+	'origname' => "Person's name (in the language of their country)",
+	'poster' => "Poster/Photo",
+	'birthday' => "date of birth",
+	'deathday' => "Date of death",
+	'birthplace' => "Birthplace",
+	'deadplace' => "Place of death",
+	'kpid' => "Kinopoisk ID",
+	'tmdbid' => "TMDB ID",
+	'imdbid' => "IMDBID",
+	'growth' => "growth",
+	'profession' => "Profession",
+	'description' => "Description",
+	'hasawards' => "Number of awards",
+	'add' => "Add actor",
+	'newfact' => "Add fact",
+	'fact' => "Fact",
+	'delfact' => "Delete",
+),]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+	</file>
+	<file name="language/Russian/adminpanel.lng">
+		<operation action="after">
+			<searchcode><![CDATA['group_a_complaint'		=>	"Разрешить управление жалобами",
+'group_h_complaint'		=>	"Данная опция позволит пользователям, имеющим доступ в админпанель, осуществлять редактирование жалоб полученных от пользователей с сайта.",]]></searchcode>
+			<replacecode><![CDATA['opt_actors'			=>	"Актеры",
+'opt_actorsdescr'		=>	"Каталог актеров от Alexh2o345",
+'group_a_actors'		=>	"Разрешить управление актерами",
+'group_h_actors'		=>	"Данная опция позволит пользователям, имеющим доступ в админпанель, осуществлять управление каталогом актеров.",
+'actors_perm'			=>	"Вы не можете редактировать актеров",
+'addnews_actors'		=>	"Актеры",
+'actors' => array (
+	'main_list_title' => "Список персон",
+	'main_list_descr' => "Общий список добавленных персон",
+	'main_addp_title' => "Добавить персону",
+	'main_addp_descr' => "Добавить новую персону",
+	'main_conf_title' => "Настройки",
+	'main_conf_descr' => "Общие настройки модуля",
+	'main_info_title' => "Информация",
+	'main_info_descr' => "Готовую базу данных по актерам вы можете приобрести у автора модуля. В базе подробная информациия о более 3,4 млн персон киноиндустрии!<br>Telegram : Alexh2o345",
+	'head_title'	  => "Управление актёрами",
+	'head_descr'	  => "Управление базой актеров",
+	'list' 			  => "Список актёров",
+	'nobd'			  => "Актеры не найдены в базе данных",
+	'setting' 		  => "Настройки",
+	'cfgShortNewsActors_t' => "Вывод актеров в краткой новости",
+	'cfgShortNewsActors_d' => "Вывод списка актеров в кратких новостях",
+	'cfgBcache_t' 	  => "Кеширование",
+	'cfgBcache_d'	  => "Включить кеширование страниц с биографиями персон. Позволяет съэкономить 2 запроса к базе данных (Не долгих)",
+	'cfgFcache_t' 	  => "Кеширование материалов",
+	'cfgFcache_d' 	  => "Включить кеширование страниц со всеми материалами по актёру. Позволяет съэкономить 1 запрос к БД",
+	'cfgFnumber_t'	  => "Количество материалов на страницу",
+	'cfgFnumber_d' 	  => "Количество материалов при просмотре страницы со всеми фильмами актёра",
+	'cfgFtpl_t' 	  => "Шаблон кратких новостей",
+	'cfgFtpl_d' 	  => "Файл шаблона, который будет использован при просмотре списка всех фильмов актёра. Если поле оставить пустым, то будет использоваться стандартный",
+	'cfgAllowEdit_t'  => "Ограниченный доступ к актёрам",
+	'cfgAllowEdit_d'  => "Выбрать группы, которым разрешено добавление и редактирование персон в базе. <span style=\"color:red\">Удалять персон они не могут</span>",
+	'cfgAllowDel_t'   => "Полный доступ к актёрам",
+	'cfgAllowDel_d'   => "Выбрать группы, которым разрешено полное управление базой актёров (Добавление, удаление, редактирование)",
+	'editok'		  => "Персона успешно отредактирована",
+	'noid'			  => "Нет такой персоны",
+	'ok'			  => "Готово",
+	'dellok'		  => "Персона успешно удалена",
+	'newphoto'		  => "Заменить новой фотографией",
+	'delphoto' 		  =>"Удалить ",
+	'editpersoninfo'  => "Редактирование информации о ",
+	'cfgPosterMediumQ_t' => "Качество средней копии постера",
+	'cfgPosterMediumQ_d' => "Качество средней копии постера в процентах. Минимум 50, максимум 100",
+	'cfgPosterMediumH_t' => "Высота средней копии постера",
+	'cfgPosterMediumH_d' => "Высота средней копии постера в процентах. Минимум 10, максимум 10000",
+	'cfgPosterMediumW_t' => "Ширина средней копии постера",
+	'cfgPosterMediumW_d' => "Ширина средней копии постера в процентах. Минимум 10, максимум 10000",
+	'cfgPosterSmallQ_t'  => "Качество маленькой копии постера",
+	'cfgPosterSmallQ_d'  => "Качество маленькой копии постера в процентах. Минимум 50, максимум 100",
+	'cfgPosterSmallH_t'  => "Высота маленькой копии постера",
+	'cfgPosterSmallH_d'  => "Высота маленькой копии постера в процентах. Минимум 10, максимум 10000",
+	'cfgPosterSmallW_t'  => "Ширина маленькой копии постера",
+	'cfgPosterSmallW_d'  => "Ширина маленькой копии постера в процентах. Минимум 10, максимум 10000",
+	'add_gender'		 => "Пол",
+	'add_gendermale' 	 => "Мужской",
+	'add_genderfemale'   => "Женский",
+	'add_gendernon' 	 => "Небинарный",
+	'edit' 				 => "Редактирование актера",
+	'noname' 			 => 'Вы не ввели имя актёра/актрисы',
+	'addok' 			 => 'Информация успешно добавлена в базу',
+	'advanced_search'	 => 'Поиск персон',
+	'descr'				 => "Добавление новой персоны",
+	'name'		 		 => "Имя персоны",
+	'origname'			 => "Имя персоны (на языке его страны)",
+	'poster'			 => "Постер/Фото",
+	'birthday'			 => "Дата рождения",
+	'deathday'			 => "Дата смерти",
+	'birthplace'		 => "Место рождения",
+	'deadplace'			 => "Место смерти",
+	'kpid'				 => "Kinopoisk ID",
+	'tmdbid'			 => "TMDB ID",
+	'imdbid'			 => "IMDB ID",
+	'growth'			 => "Рост",
+	'profession'		 => "Специальность",
+	'description'		 => "Описание",
+	'hasawards' 		 => "Кол-во наград",
+	'add'				 => "Добавить актера",
+	'newfact' 			 => "Добавить факт",
+	'fact' 				 => "Факт",
+	'delfact'			 => "Удалить",
+),]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+	</file>
+	<file name="language/Ukrainian/adminpanel.lng">
+		<operation action="after">
+			<searchcode><![CDATA['group_a_complaint'		=>	"Дозволити керування скаргами",
+'group_h_complaint'		=>	"Ця опція дасть змогу користувачам, які мають доступ в адмінпанель, здійснювати редагування скарг, отриманих від користувачів з сайту.",]]></searchcode>
+			<replacecode><![CDATA['opt_actors'			=>	"Актори",
+'opt_actorsdescr'		=>	"Каталог акторів від Alexh2o345",
+'group_a_complaint'		=>	"Дозволити керування акторами",
+'group_h_complaint'		=>	"Ця опція дозволить користувачам, які мають доступ до адмінпанелі, здійснювати управління каталогом акторів.",
+'actors_perm'			=>	"Ви не можете редагувати акторів",
+'addnews_actors'		=>	"Актори",
+'actors' => array (
+	'main_list_title' => "Список персон",
+	'main_list_descr' => "Загальний список доданих осіб",
+	'main_addp_title' => "Додати персону",
+	'main_addp_descr' => "Додати нову персону",
+	'main_conf_title' => "Налаштування",
+	'main_conf_descr' => "Загальні налаштування модуля",
+	'main_info_title' => "Інформація",
+	'main_info_descr' => "Готову базу даних по акторах ви можете придбати у автора модуля. У базі докладна інформація про понад 3,4 млн осіб кіноіндустрії!<br>Telegram : Alexh2o345",
+	'head_title' => "Управління акторами",
+	'head_descr' => "Керування базою акторів",
+	'list' => "Список акторів",
+	'nobd' => "Актори не знайдені в базі даних",
+	'setting' => "Налаштування",
+	'cfgShortNewsActors_t' => "Виведення акторів у короткій новині",
+	'cfgShortNewsActors_d' => "Виведення списку акторів у короткій новині",
+	'cfgBcache_t' => "Кешування",
+	'cfgBcache_d' => "Включити кешування сторінок з біографіями персон. Дозволяє заощадити 2 запити до бази даних (Не довгих)",
+	'cfgFcache_t' => "Кешування матеріалів",
+	'cfgFcache_d' => "Включити кешування сторінок з усіма матеріалами по акторові. Дозволяє заощадити 1 запит до БД",
+	'cfgFnumber_t' => "Кількість матеріалів на сторінку",
+	'cfgFnumber_d' => "Кількість матеріалів під час перегляду сторінки з усіма фільмами актора",
+	'cfgFtpl_t' => "Шаблон коротких новин",
+	'cfgFtpl_d' => "Файл шаблону, який буде використаний при перегляді списку всіх фільмів актора. Якщо поле залишити порожнім, то використовуватиметься стандартний",
+	'cfgAllowEdit_t' => "Обмежений доступ до акторів",
+	'cfgAllowEdit_d' => "Вибрати групи, яким дозволено додавання та редагування осіб у базі. <span style=\"color:red\">Видаляти осіб вони не можуть</span>",
+	'cfgAllowDel_t' => "Повний доступ до акторів",
+	'cfgAllowDel_d' => "Вибрати групи, яким дозволено повне керування базою акторів (Додавання, видалення, редагування)",
+	'editok' => "Персона успішно відредагована",
+	'noid' => "Немає такої персони",
+	'ok' => "Готово",
+	'dellok' => "Персона успішно видалена",
+	'newphoto' => "Замінити новою фотографією",
+	'delphoto' =>"Видалити ",
+	'editpersoninfo' => "Редагування інформації про",
+	'cfgPosterMediumQ_t' => "Якість середньої копії постера",
+	'cfgPosterMediumQ_d' => "Якість середньої копії постера у відсотках. Мінімум 50, максимум 100",
+	'cfgPosterMediumH_t' => "Висота середньої копії постера",
+	'cfgPosterMediumH_d' => "Висота середньої копії постера у відсотках. Мінімум 10, максимум 10000",
+	'cfgPosterMediumW_t' => "Ширина середньої копії постера",
+	'cfgPosterMediumW_d' => "Ширина середньої копії постера у відсотках. Мінімум 10, максимум 10000",
+	'cfgPosterSmallQ_t' => "Якість маленької копії постера",
+	'cfgPosterSmallQ_d' => "Якість маленької копії постера у відсотках. Мінімум 50, максимум 100",
+	'cfgPosterSmallH_t' => "Висота маленької копії постера",
+	'cfgPosterSmallH_d' => "Висота маленької копії постера у відсотках. Мінімум 10, максимум 10000",
+	'cfgPosterSmallW_t' => "Ширина маленької копії постера",
+	'cfgPosterSmallW_d' => "Ширина маленької копії постера у відсотках. Мінімум 10, максимум 10000",
+	'add_gender' => "Пол",
+	'add_gendermale' => "Чоловічий",
+	'add_genderfemale' => "Жіночий",
+	'add_gendernon' => "Небінарний",
+	'edit' => "Редагування актора",
+	'noname' => 'Ви не ввели ім\'я актора/актриси',
+	'addok' => 'Інформацію успішно додано до бази',
+	'advanced_search' => 'Пошук персон',
+	'descr' => "Додавання нової персони",
+	'name' => "Ім'я персони",
+	'origname' => "Ім'я персони (мовою його країни)",
+	'poster' => "Постер/Фото",
+	'birthday' => "Дата народження",
+	'deathday' => "Дата смерті",
+	'birthplace' => "Місце народження",
+	'deadplace' => "Місце смерті",
+	'kpid' => "Kinopoisk ID",
+	'tmdbid' => "TMDB ID",
+	'imdbid' => "IMDB ID",
+	'growth' => "Зростання",
+	'profession' => "Спеціальність",
+	'description' => "Опис",
+	'hasawards' => "У нагород",
+	'add' => "Додати актора",
+	'newfact' => "Додати факт",
+	'fact' => "Факт",
+	'delfact' => "Видалити",
+),]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+	</file>
+	<file name="engine/skins/default.skin.php">
+		<operation action="after">
+			<searchcode><![CDATA[								
+								array (
+											'name' => $lang['opt_cat'], 
+											'url' => "?mod=categories", 
+											'mod' => "categories", 
+											'access' => $user_group[$member_id['user_group']]['admin_categories'] 
+								), ]]></searchcode>
+			<replacecode><![CDATA[								
+								array (
+											'name' => $lang['opt_actors'], 
+											'url' => "?mod=actors", 
+											'mod' => "actors", 
+											'access' => $user_group[$member_id['user_group']]['admin_actors'] 
+								), ]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+	</file>
+	<file name="engine/modules/show.full.php">
+		<operation action="after">
+			<searchcode><![CDATA[$comments_num = $row['comm_num'];]]></searchcode>
+			<replacecode><![CDATA[		if ($row['actors'] != "") {
+			
+			$ActorsList = array();
+			$ActorsLink = array();
+
+			foreach (explode(",", $row['actors']) as $key => $name) {
+				$actor = explode('||ID',$name);
+				$actor[0] = stripslashes( $actor[0] );
+				if($actor[0] == "") continue;
+
+				$ActorID = $actor[1];
+				if ($actor[1]>0) {
+				  
+				  if( $config['allow_alt_url'] ) $link_b = $config['http_home_url'] . "actor/id/" . $actor[1] . "/";
+				  else $link_b = $config['http_home_url'] . "index.php?do=actors&id=". $actor[1];
+				  
+				  $ActorsLink [] = "<a href=\"{$link_b}\">".str_replace("&amp;amp;", "&amp;", htmlspecialchars( $actor[0], ENT_QUOTES, $config['charset'] ) )."</a>";
+				} else {
+				  
+				  $ActorsLink [] = "<span>".str_replace("&amp;amp;", "&amp;", htmlspecialchars( $actor[0], ENT_QUOTES, $config['charset'] ) )."</span>";
+				  
+				}
+				$ActorsList [] = "<span>".str_replace("&amp;amp;", "&amp;", htmlspecialchars( $actor[0], ENT_QUOTES, $config['charset'] ) )."</span>";
+			}
+			
+			$ActorsList = implode( ', ', $ActorsList );
+			$ActorsLink = implode( ', ', $ActorsLink );
+			
+          	$tpl->set('{actors}', $ActorsList);
+          	$tpl->set('{actors_link}', $ActorsLink);
+			$tpl->set( '[actors]', "" );
+			$tpl->set( '[/actors]', "" );
+			$tpl->set_block( "'\\[not-actors\\](.*?)\\[/not-actors\\]'si", "" );
+		} else {
+			$tpl->set('{actors}', '');
+			$tpl->set('{actors_link}', '');
+			$tpl->set_block( "'\\[actors\\](.*?)\\[/actors\\]'si", "" );
+			$tpl->set( '[not-actors]', "" );
+			$tpl->set( '[/not-actors]', "" );
+		}]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+	</file>
+	<file name="engine/modules/show.short.php">
+		<operation action="after">
+			<searchcode><![CDATA[		} else {
+			
+			$go_page = "$PHP_SELF?subaction=userinfo&amp;user=" . urlencode( $row['autor'] );
+			$tpl->set( '[day-news]', "<a href=\"$PHP_SELF?year=".date( 'Y', $row['date'])."&amp;month=".date( 'm', $row['date'])."&amp;day=".date( 'd', $row['date'])."\" >" );
+		
+		}]]></searchcode>
+			<replacecode><![CDATA[		if ($actors_config['ShortNewsActors'] and $row['actors'] != "") {
+			
+			$ActorsList = array();
+			$ActorsLink = array();
+
+			foreach (explode(",", $row['actors']) as $key => $name) {
+				$actor = explode('||ID',$name);
+				$actor[0] = stripslashes( $actor[0] );
+				if($actor[0] == "") continue;
+
+				$ActorID = $actor[1];
+				if ($actor[1]>0) {
+				  
+				  if( $config['allow_alt_url'] ) $link_b = $config['http_home_url'] . "actor/id/" . $actor[1] . "/";
+				  else $link_b = $config['http_home_url'] . "index.php?do=actors&id=". $actor[1];
+				  
+				  $ActorsLink [] = "<a href=\"{$link_b}\">".str_replace("&amp;amp;", "&amp;", htmlspecialchars( $actor[0], ENT_QUOTES, $config['charset'] ) )."</a>";
+				} else {
+				  
+				  $ActorsLink [] = "<span>".str_replace("&amp;amp;", "&amp;", htmlspecialchars( $actor[0], ENT_QUOTES, $config['charset'] ) )."</span>";
+				  
+				}
+				$ActorsList [] = "<span>".str_replace("&amp;amp;", "&amp;", htmlspecialchars( $actor[0], ENT_QUOTES, $config['charset'] ) )."</span>";
+			}
+			
+			$ActorsList = implode( ', ', $ActorsList );
+			$ActorsLink = implode( ', ', $ActorsLink );
+			
+          	$tpl->set('{actors}', $ActorsList);
+          	$tpl->set('{actors_link}', $ActorsLink);
+			$tpl->set( '[actors]', "" );
+			$tpl->set( '[/actors]', "" );
+			$tpl->set_block( "'\\[not-actors\\](.*?)\\[/not-actors\\]'si", "" );
+		} else {
+			$tpl->set('{actors}', '');
+			$tpl->set('{actors_link}', '');
+			$tpl->set_block( "'\\[actors\\](.*?)\\[/actors\\]'si", "" );
+			$tpl->set( '[not-actors]', "" );
+			$tpl->set( '[/not-actors]', "" );
+		}]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+		<operation action="replace">
+			<searchcode><![CDATA[		else $tpl->load_template( 'shortstory.tpl' );]]></searchcode>
+			<replacecode><![CDATA[		elseif (($do='actors' and $actorid != '') AND $actors_config['f_tpl'] != '')  $tpl->load_template( $actors_config['f_tpl'] . '.tpl' );
+		else $tpl->load_template( 'shortstory.tpl' );]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+	</file>
+	<file name="engine/ajax/find_tags.php">
+		<operation action="after">
+			<searchcode><![CDATA[if($_GET['mode'] == "xfield" ) {
+	
+	$term = dle_strtolower(htmlspecialchars ( strip_tags ( stripslashes ( trim ( rawurldecode($_GET['term']) ) ) ), ENT_QUOTES, $config['charset'] ), $config['charset'] );
+	$term = $db->safesql(str_replace( array("{", "[", ":", "&amp;frasl;"), array("&#123;", "&#91;", "&#58;", "/"), $term ));
+		
+	$db->query("SELECT tagvalue as tag, COUNT(*) AS count FROM " . PREFIX . "_xfsearch WHERE LOWER(`tagvalue`) like '{$term}%' GROUP BY tagvalue ORDER by count DESC LIMIT 15");
+]]></searchcode>
+			<replacecode><![CDATA[
+} elseif($_GET['mode'] == "actors" ) {
+  
+	if( preg_match( "/[\||\<|\>]/", $_GET['term'] ) ) $term = "";
+	else $term = $db->safesql(  dle_strtolower( htmlspecialchars( strip_tags( stripslashes( trim( rawurldecode($_GET['term']) ) ) ), ENT_COMPAT, $config['charset'] ), $config['charset'] ) );
+
+	if( !$term ) die("[]");
+	
+	$db->query("SELECT id, name FROM " . PREFIX . "_actors WHERE LOWER(`name`) like '{$term}%' OR LOWER(`fullname`) like '{$term}%' ORDER by name DESC LIMIT 5");
+    
+  while($row = $db->get_row()){
+
+        $row['name'] = html_entity_decode($row['name'], ENT_QUOTES | ENT_XML1, 'UTF-8');
+        $row['name'] = str_replace('"', '\"', $row['name']);
+
+
+        $tags[] = $row['name']."||ID".$row['id'];
+
+    }]]></replacecode>
+			<enabled>1</enabled>
+			<dleversion>15.3</dleversion>
+			<versioncompare>less</versioncompare>
+		</operation>
+		<operation action="replace">
+			<searchcode><![CDATA[while($row = $db->get_row()){
+	
+	$row['tag'] = html_entity_decode($row['tag'], ENT_QUOTES | ENT_XML1, 'UTF-8');
+	$row['tag'] = str_replace('"', '\"', $row['tag']);
+
+	
+	$tags[] = $row['tag'];
+
+}]]></searchcode>
+			<replacecode><![CDATA[if($_GET['mode'] != "actors" ) {
+  while($row = $db->get_row()){
+
+      $row['tag'] = html_entity_decode($row['tag'], ENT_QUOTES | ENT_XML1, 'UTF-8');
+      $row['tag'] = str_replace('"', '\"', $row['tag']);
+
+
+      $tags[] = $row['tag'];
+
+  }
+}]]></replacecode>
+			<enabled>1</enabled>
+			<dleversion>15.3</dleversion>
+			<versioncompare>less</versioncompare>
+		</operation>
+		<operation action="after">
+			<searchcode><![CDATA[	if ($_GET['mode'] == "xfield") {
+
+		$term = dle_strtolower(htmlspecialchars(strip_tags(stripslashes(trim(rawurldecode($_GET['term'])))), ENT_QUOTES, $config['charset']), $config['charset']);
+		$term = $db->safesql(str_replace(array("{", "[", ":", "&amp;frasl;"), array("&#123;", "&#91;", "&#58;", "/"), $term));
+
+		$db->query("SELECT tagvalue as tag, COUNT(*) AS count FROM " . PREFIX . "_xfsearch WHERE LOWER(`tagvalue`) like '{$term}%' GROUP BY tagvalue ORDER by count DESC LIMIT 15");]]></searchcode>
+			<replacecode><![CDATA[
+    } elseif($_GET['mode'] == "actors" ) {
+
+        if( preg_match( "/[\||\<|\>]/", $_GET['term'] ) ) $term = "";
+        else $term = $db->safesql(  dle_strtolower( htmlspecialchars( strip_tags( stripslashes( trim( rawurldecode($_GET['term']) ) ) ), ENT_COMPAT, $config['charset'] ), $config['charset'] ) );
+
+        if( !$term ) die("[]");
+
+        $db->query("SELECT id, name FROM " . PREFIX . "_actors WHERE LOWER(`name`) like '{$term}%' OR LOWER(`fullname`) like '{$term}%' ORDER by name DESC LIMIT 5");
+
+      while($row = $db->get_row()){
+
+            $row['name'] = html_entity_decode($row['name'], ENT_QUOTES | ENT_XML1, 'UTF-8');
+            $row['name'] = str_replace('"', '\"', $row['name']);
+
+
+            $tags[] = $row['name']."||ID".$row['id'];
+
+        }]]></replacecode>
+			<enabled>1</enabled>
+			<dleversion>16.0</dleversion>
+			<versioncompare>greater</versioncompare>
+		</operation>
+		<operation action="replace">
+			<searchcode><![CDATA[	while ($row = $db->get_row()) {
+
+		$row['tag'] = html_entity_decode($row['tag'], ENT_QUOTES | ENT_XML1, 'UTF-8');
+		$row['tag'] = str_replace('"', '\"', $row['tag']);
+
+
+		$tags[] = $row['tag'];
+	}]]></searchcode>
+			<replacecode><![CDATA[  if($_GET['mode'] != "actors" ) {
+    while($row = $db->get_row()){
+
+        $row['tag'] = html_entity_decode($row['tag'], ENT_QUOTES | ENT_XML1, 'UTF-8');
+        $row['tag'] = str_replace('"', '\"', $row['tag']);
+
+
+        $tags[] = $row['tag'];
+
+    }
+  }]]></replacecode>
+			<enabled>1</enabled>
+			<dleversion>16.0</dleversion>
+			<versioncompare>greater</versioncompare>
+		</operation>
+	</file>
+	<file name="engine/inc/addnews.php">
+		<operation action="after">
+			<searchcode><![CDATA[		$('#tags').tokenfield({
+		  autocomplete: {
+		    source: 'engine/ajax/controller.php?mod=find_tags&user_hash={$dle_login_hash}',
+			minLength: 3,
+		    delay: 500
+		  },
+		  createTokensOnBlur:true
+		});]]></searchcode>
+			<replacecode><![CDATA[		$('#actors').tokenfield({
+		  autocomplete: {
+		    source: 'engine/ajax/controller.php?mod=find_tags&user_hash={$dle_login_hash}&mode=actors',
+			minLength: 3,
+		    delay: 150
+		  },
+		  createTokensOnBlur:true
+		});]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+		<operation action="after">
+			<searchcode><![CDATA[{$output}]]></searchcode>
+			<replacecode><![CDATA[						<div class="form-group">
+							  <label class="control-label col-md-2 col-sm-3">{$lang['addnews_actors']}</label>
+							  <div class="col-md-10 col-sm-9">
+								<input type="text" name="actors" id="actors" autocomplete="off" />
+							  </div>
+							 </div>
+]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+		<operation action="after">
+			<searchcode><![CDATA[$category_list = $db->safesql( implode( ',', $category_list ) );]]></searchcode>
+			<replacecode><![CDATA[	$actors_list = array();
+
+	foreach (explode(",", $_POST['actors']) as $key => $name) {
+      $actor = explode('||ID',$name);
+      $actor[0] = $parse->process(  trim( strip_tags ($actor[0]) ) );
+      $actor[0] = $db->safesql( $actor[0] );
+      if($actor[0] == "") continue;
+      $actors_list[] = $actor[0]."||ID".$actor[1];
+    }
+      
+	$actors_list = implode(",",$actors_list);]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+		<operation action="replace">
+			<searchcode><![CDATA[symbol, tags, metatitle]]></searchcode>
+			<replacecode><![CDATA[symbol, tags, metatitle, actors]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+		<operation action="replace">
+			<searchcode><![CDATA['$catalog_url', '{$_POST['tags']}', '{$metatags['title']}']]></searchcode>
+			<replacecode><![CDATA['$catalog_url','{$_POST['tags']}', '{$metatags['title']}', '{$actors_list}']]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+	</file>
+	<file name="engine/inc/editnews.php">
+		<operation action="after">
+			<searchcode><![CDATA[		$('#tags').tokenfield({
+		  autocomplete: {
+		    source: 'engine/ajax/controller.php?mod=find_tags&user_hash={$dle_login_hash}',
+			minLength: 3,
+		    delay: 500
+		  },
+		  createTokensOnBlur:true
+		});]]></searchcode>
+			<replacecode><![CDATA[		$('#actors').tokenfield({
+		  autocomplete: {
+		    source: 'engine/ajax/controller.php?mod=find_tags&user_hash={$dle_login_hash}&mode=actors',
+			minLength: 3,
+		    delay: 150
+		  },
+		  createTokensOnBlur:true
+		});]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+		<operation action="after">
+			<searchcode><![CDATA[{$output}]]></searchcode>
+			<replacecode><![CDATA[						<div class="form-group">
+							  <label class="control-label col-md-2 col-sm-3">{$lang['addnews_actors']}</label>
+							  <div class="col-md-10 col-sm-9">
+								<input value="{$row['actors']}" type="text" name="actors" id="actors" autocomplete="off" />
+							  </div>
+							 </div>]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+		<operation action="after">
+			<searchcode><![CDATA[	if( isset($expires['action']) AND $expires['move_cat'] ) {
+		$move_cat_list = CategoryNewsSelection( explode( ',', $expires['move_cat'] ), 0 );
+	} else $move_cat_list = CategoryNewsSelection( 0, 0 );]]></searchcode>
+			<replacecode><![CDATA[	$actors_list = array();
+
+	foreach (explode(",", $row['actors']) as $key => $name) {
+      $actor = explode('||ID',$name);
+      
+      $actor[0] = $parse->decodeBBCodes( $actor[0], false );
+	  $actor[0] = str_replace("&amp;","&", $actor[0] );
+      if($actor[0] == "") continue;
+      $actors_list[] = $actor[0]."||ID".$actor[1];
+    }
+      
+	$row['actors'] = implode(",",$actors_list);]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+		<operation action="after">
+			<searchcode><![CDATA[	if( !$config['allow_rss'] ) { $allow_rss = 1; }
+	if( !$config['allow_yandex_dzen'] ) { $allow_rss_dzen = 0; }
+	if( !$config['allow_yandex_turbo'] ) { $allow_rss_turbo = 0; }]]></searchcode>
+			<replacecode><![CDATA[	$actors_list = array();
+
+	foreach (explode(",", $_POST['actors']) as $key => $name) {
+      $actor = explode('||ID',$name);
+      $actor[0] = $parse->process(  trim( strip_tags ($actor[0]) ) );
+      $actor[0] = $db->safesql( $actor[0] );
+      if($actor[0] == "") continue;
+      $actors_list[] = $actor[0]."||ID".$actor[1];
+    }
+      
+	$actors_list = implode(",",$actors_list);]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+		<operation action="replace">
+			<searchcode><![CDATA["UPDATE " . PREFIX . "_post SET title='{$title}',]]></searchcode>
+			<replacecode><![CDATA["UPDATE " . PREFIX . "_post SET title='{$title}', actors='$actors_list',]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+	</file>
+	<file name="language/English/website.lng">
+		<operation action="after">
+			<searchcode><![CDATA[$lang = array (]]></searchcode>
+			<replacecode><![CDATA[	'actors' => array(
+       'ActorsHeader' => "Information about ",
+       'gendermale' => "Male",
+       'genderfemale' => "Female",
+       'gendernon' => "Nonbinary",
+       'noactors' => "There is no information about this actor/actress in the database. Correct your query or try again later.",
+   ),]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+	</file>
+	<file name="language/Russian/website.lng">
+		<operation action="after">
+			<searchcode><![CDATA[$lang = array (]]></searchcode>
+			<replacecode><![CDATA[  'actors' => array( 
+      'ActorsHeader'	=> "Информация о ",
+      'gendermale' 	 	=> "Мужской",
+      'genderfemale'   	=> "Женский",
+      'gendernon' 	 	=> "Небинарный",
+	  'noactors'		=> "Информации об этом актёре/актрисе в базе нет. Откорректируйте ваш запрос или попробуйте позже.",
+  ),]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+	</file>
+	<file name="language/Ukrainian/website.lng">
+		<operation action="after">
+			<searchcode><![CDATA[$lang = array (]]></searchcode>
+			<replacecode><![CDATA[	'actors' => array(
+       'ActorsHeader' => "Інформація про ",
+       'gendermale' => "Чоловічий",
+       'genderfemale' => "Жіночий",
+       'gendernon' => "Небінарний",
+       'noactors' => "Інформації про цього актора/актрису в базі немає. Відкоригуйте ваш запит або спробуйте пізніше.",
+   ),]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+	</file>
+	<file name="engine/modules/show.custom.php">
+		<operation action="after">
+			<searchcode><![CDATA[	} else {
+		
+		$go_page = "$PHP_SELF?subaction=userinfo&amp;user=" . urlencode( $row['autor'] );
+		$tpl->set( '[day-news]', "<a href=\"$PHP_SELF?year=".date( 'Y', $row['date'])."&amp;month=".date( 'm', $row['date'])."&amp;day=".date( 'd', $row['date'])."\" >" );
+	
+	}]]></searchcode>
+			<replacecode><![CDATA[		if ($actors_config['ShortNewsActors'] and $row['actors'] != "") {
+			
+			$ActorsList = array();
+			$ActorsLink = array();
+
+			foreach (explode(",", $row['actors']) as $key => $name) {
+				$actor = explode('||ID',$name);
+				$actor[0] = stripslashes( $actor[0] );
+				if($actor[0] == "") continue;
+
+				$ActorID = $actor[1];
+				if ($actor[1]>0) {
+				  
+				  if( $config['allow_alt_url'] ) $link_b = $config['http_home_url'] . "actor/id/" . $actor[1] . "/";
+				  else $link_b = $config['http_home_url'] . "index.php?do=actors&id=". $actor[1];
+				  
+				  $ActorsLink [] = "<a href=\"{$link_b}\">".str_replace("&amp;amp;", "&amp;", htmlspecialchars( $actor[0], ENT_QUOTES, $config['charset'] ) )."</a>";
+				} else {
+				  
+				  $ActorsLink [] = "<span>".str_replace("&amp;amp;", "&amp;", htmlspecialchars( $actor[0], ENT_QUOTES, $config['charset'] ) )."</span>";
+				  
+				}
+				$ActorsList [] = "<span>".str_replace("&amp;amp;", "&amp;", htmlspecialchars( $actor[0], ENT_QUOTES, $config['charset'] ) )."</span>";
+			}
+			
+			$ActorsList = implode( ', ', $ActorsList );
+			$ActorsLink = implode( ', ', $ActorsLink );
+			
+          	$tpl->set('{actors}', $ActorsList);
+          	$tpl->set('{actors_link}', $ActorsLink);
+			$tpl->set( '[actors]', "" );
+			$tpl->set( '[/actors]', "" );
+			$tpl->set_block( "'\\[not-actors\\](.*?)\\[/not-actors\\]'si", "" );
+		} else {
+			$tpl->set('{actors}', '');
+			$tpl->set('{actors_link}', '');
+			$tpl->set_block( "'\\[actors\\](.*?)\\[/actors\\]'si", "" );
+			$tpl->set( '[not-actors]', "" );
+			$tpl->set( '[/not-actors]', "" );
+		}]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+	</file>
+	<file name="engine/modules/addnews.php">
+		<operation action="after">
+			<searchcode><![CDATA[		if( $config['allow_add_tags'] ) {
+
+			$onload_scripts[] = <<<HTML
+$( '#tags' ).autocomplete({
+	source: function( request, response ) {
+		$.getJSON( 'engine/ajax/controller.php?mod=find_tags&user_hash={$dle_login_hash}', {
+			term: extractLast( request.term )
+		}, response );
+	},
+	search: function() {
+		var term = extractLast( this.value );
+		if ( term.length < 3 ) {
+			return false;
+		}
+	},
+	focus: function() {
+		return false;
+	},
+	select: function( event, ui ) {
+		var terms = split( this.value );
+		terms.pop();
+		terms.push( ui.item.value );
+		terms.push( '' );
+		this.value = terms.join( ', ' );
+		return false;
+	}
+});
+HTML;
+		}]]></searchcode>
+			<replacecode><![CDATA[			$onload_scripts[] = <<<HTML
+$( '#xf_$fieldname' ).autocomplete({
+	source: function( request, response ) {
+		$.getJSON( 'engine/ajax/controller.php?mod=find_tags&user_hash={$dle_login_hash}&mode=actors', {
+			term: extractLast( request.term )
+		}, response );
+	},
+	search: function() {
+		var term = extractLast( this.value );
+		if ( term.length < 3 ) {
+			return false;
+		}
+	},
+	focus: function() {
+		return false;
+	},
+	select: function( event, ui ) {
+		var terms = split( this.value );
+		terms.pop();
+		terms.push( ui.item.value );
+		terms.push( '' );
+		this.value = terms.join( ', ' );
+		return false;
+	}
+});
+HTML;]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+		<operation action="after">
+			<searchcode><![CDATA[$title = $db->safesql( $parse->process( trim( strip_tags ($_POST['title']) ) ) );]]></searchcode>
+			<replacecode><![CDATA[$actors = $db->safesql( $parse->process( trim( strip_tags ($_POST['actors']) ) ) );]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+		<operation action="after">
+			<searchcode><![CDATA[$tpl->set( '{title}', $parse->decodeBBCodes( $row['title'], false ) );]]></searchcode>
+			<replacecode><![CDATA[$tpl->set( '{actors}', $parse->decodeBBCodes( $row['actors'], false ) );]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+		<operation action="replace">
+			<searchcode><![CDATA[title, keywords, category, alt_name,]]></searchcode>
+			<replacecode><![CDATA[title, keywords, category, alt_name, actors,]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+		<operation action="replace">
+			<searchcode><![CDATA['$title', '', '$category_list', '$alt_name',]]></searchcode>
+			<replacecode><![CDATA['$title', '', '$category_list', '$alt_name', '$actors',]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+		<operation action="replace">
+			<searchcode><![CDATA[category='$category_list', alt_name='$alt_name',]]></searchcode>
+			<replacecode><![CDATA[category='$category_list', alt_name='$alt_name', actors='$actors',]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+		<operation action="after">
+			<searchcode><![CDATA[			$tpl->set( '{frage}', '' );
+			$tpl->set( '{votebody}', '' );
+			$tpl->set( '{allowmvote}', '' );]]></searchcode>
+			<replacecode><![CDATA[		$tpl->set( '{company}','' );]]></replacecode>
+			<enabled>1</enabled>
+		</operation>
+	</file>
+</dleplugin>
